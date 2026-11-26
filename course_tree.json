@@ -1,0 +1,716 @@
+{
+  "version": "1.0",
+  "generated_at": "2026-11-26T13:00:05.671970+00:00",
+  "total_unique_courses": 49,
+  "branches": [
+    {
+      "branch_id": "bim_digital_twins",
+      "name": "BIM, Digital Twins & Digital Construction",
+      "description": "BIM, digital twins, 3D scanning, material banks, blockchain.",
+      "courses": [
+        {
+          "ref": "C21",
+          "course_id": "MS7_N2- E-course A Banaitis",
+          "title": "Blockchain and the Built Environment",
+          "university_short": "VilniusTech",
+          "summary": "Blockchain, smart contracts, tokenization, BIM assets, supply-chain transparency.",
+          "tags": [
+            "blockchain",
+            "smart contracts",
+            "tokenization"
+          ]
+        },
+        {
+          "ref": "C22",
+          "course_id": "MS8_N4- E-course S. Raslanas (1)",
+          "title": "Digital twins and affective computing in built environments: an investigation of the characteristics, applications, and challenges",
+          "university_short": "VilniusTech",
+          "summary": "Digital twins and affective computing with emotional AI for responsive spaces.",
+          "tags": [
+            "digital twins",
+            "affective computing",
+            "emotional ai"
+          ]
+        },
+        {
+          "ref": "C28",
+          "course_id": "Nr. 12_L.Vitola&R.Janeliukstis_WP5_MS16",
+          "title": "Determination of the technical condition of a typical residential building and forecast of the period of use. Digital 3D assessment of constructions geometrical, mechanical and physical properties, sensors, laboratory research",
+          "university_short": "RTU",
+          "summary": "Residential condition assessment, lifespan forecasting, NDT, 3D scanning, BIM, and sensors.",
+          "tags": [
+            "condition assessment",
+            "3d scanning",
+            "photogrammetry"
+          ]
+        },
+        {
+          "ref": "C29",
+          "course_id": "Nr. 12_MS10-Digital tools Simo Ilomets",
+          "title": "Digital tools for auditing building as material bank",
+          "university_short": "TalTech",
+          "summary": "Digital auditing tools and 9R circularity for buildings as material banks and urban mining.",
+          "tags": [
+            "material bank",
+            "urban mining",
+            "pre-demolition audit"
+          ]
+        },
+        {
+          "ref": "C36",
+          "course_id": "Nr. 1_MS8_Roode Liias imp",
+          "title": "Digital twins in real estate management",
+          "university_short": "TalTech",
+          "summary": "Real estate management principles, maintenance strategies, and digital twin simulation.",
+          "tags": [
+            "real estate",
+            "digital twins",
+            "asset management"
+          ]
+        },
+        {
+          "ref": "C37",
+          "course_id": "Nr. 2_MS8_Practical digital twins - Raido Puust",
+          "title": "Practical digital twins for smart housing and decarbonisation",
+          "university_short": "TalTech",
+          "summary": "Practical digital twins, level of information need, CCI classification, and BIM workflows.",
+          "tags": [
+            "digital twins",
+            "smart housing",
+            "bim workflows"
+          ]
+        },
+        {
+          "ref": "C41",
+          "course_id": "Nr. 4_MS6-Advanced DIgital Technology in PDR for circularity Alok Rawat",
+          "title": "Advanced digital technologies in post-disaster/conflict housing reconstruction for circularity",
+          "university_short": "TalTech",
+          "summary": "Post-disaster circular housing reconstruction using BIM, digital twins, GIS, AI, IoT, blockchain.",
+          "tags": [
+            "post-disaster",
+            "circular reconstruction",
+            "gis"
+          ]
+        },
+        {
+          "ref": "C44",
+          "course_id": "Nr. 6_MS17_Advanced Digital Tech in CPM-WITT",
+          "title": "Advanced Digital Technologies in Construction Project Management",
+          "university_short": "TalTech",
+          "summary": "Advanced digital tech in project management: LLMs, blockchain, cloud, IoT, quantum computing.",
+          "tags": [
+            "project management",
+            "llms",
+            "quantum computing"
+          ]
+        },
+        {
+          "ref": "C45",
+          "course_id": "Nr. 7_MS6-Pikas BIM for Construction Management",
+          "title": "BIM for Construction Management",
+          "university_short": "TalTech",
+          "summary": "BIM for construction management: clash detection, 4D/5D planning, quantity estimation.",
+          "tags": [
+            "bim",
+            "construction management",
+            "4d 5d planning"
+          ]
+        }
+      ]
+    },
+    {
+      "branch_id": "energy_hvac_solar",
+      "name": "Energy Systems, Solar, HVAC & District Energy",
+      "description": "Solar PV/thermal, HVAC, cooling, district energy, lighting.",
+      "courses": [
+        {
+          "ref": "C02",
+          "course_id": "! Nr. 1_A.Zajacs_WP3_MS9",
+          "title": "Energy: Dynamics Energy and Indoor Air Quality Simulation",
+          "university_short": "RTU",
+          "summary": "Building energy dynamics and IAQ modeling using IDA-ICE, OpenStudio, and BIM.",
+          "tags": [
+            "energy simulation",
+            "ida-ice",
+            "openstudio"
+          ]
+        },
+        {
+          "ref": "C03",
+          "course_id": "! Nr. 2_A.Prozuments_WP3_MS6",
+          "title": "Solar Energy Systems Design and Simulation",
+          "university_short": "RTU",
+          "summary": "Photovoltaic and solar thermal system design, sizing, and simulation.",
+          "tags": [
+            "solar energy",
+            "photovoltaic",
+            "solar thermal"
+          ]
+        },
+        {
+          "ref": "C05",
+          "course_id": "! Nr. 6_A.Zajacs_WP5_MS16",
+          "title": "6 Energy: Smart district scale management of energy systems",
+          "university_short": "RTU",
+          "summary": "District thermal and electrical networks, demand profiles, and energy markets.",
+          "tags": [
+            "district energy",
+            "smart grid",
+            "energy markets"
+          ]
+        },
+        {
+          "ref": "C25",
+          "course_id": "Nr. 10_MS13-Monitoring and managing energy _Helena Kuivjogi",
+          "title": "Monitoring and managing energy use in buildings",
+          "university_short": "TalTech",
+          "summary": "Data-driven building energy monitoring, consumption analysis, and energy-saving consultancy.",
+          "tags": [
+            "energy monitoring",
+            "energy balance",
+            "energy consultancy"
+          ]
+        },
+        {
+          "ref": "C35",
+          "course_id": "Nr. 17_MS11-(MS12-)_Fomins",
+          "title": "Photonics applications and lighting solutions for decarbonisation of housing",
+          "university_short": "TalTech",
+          "summary": "Photonics, energy-efficient LED lighting, solar conversion, and optical sensors.",
+          "tags": [
+            "photonics",
+            "led lighting",
+            "optical sensors"
+          ]
+        },
+        {
+          "ref": "C38",
+          "course_id": "Nr. 3_A.Prozuments_WP4_MS10",
+          "title": "Indoor Air Quality and Thermal Comfort – Requirements and Assessment",
+          "university_short": "RTU",
+          "summary": "Indoor air quality (IAQ) and thermal comfort metrics, standards, and simulation.",
+          "tags": [
+            "indoor air quality",
+            "thermal comfort",
+            "iaq monitoring"
+          ]
+        },
+        {
+          "ref": "C42",
+          "course_id": "Nr. 5_J.Pomerancevs_WP4_MS10",
+          "title": "Housing: Non-refrigerant-based cooling system",
+          "university_short": "RTU",
+          "summary": "Non-refrigerant cooling: passive, evaporative, desiccant, radiant cooling, and simulation.",
+          "tags": [
+            "non-refrigerant cooling",
+            "evaporative cooling",
+            "passive cooling"
+          ]
+        },
+        {
+          "ref": "C47",
+          "course_id": "Nr. 8_MS13-Efficient HVAC control and management",
+          "title": "Efficient HVAC control and management",
+          "university_short": "TalTech",
+          "summary": "HVAC systems, building automation (BMS), control algorithms, and energy-efficient control.",
+          "tags": [
+            "hvac control",
+            "bms",
+            "building automation"
+          ]
+        }
+      ]
+    },
+    {
+      "branch_id": "smart_buildings_iot_ai",
+      "name": "Smart Buildings, IoT, Sensors, AI & Big Data",
+      "description": "IoT, sensors, cognitive buildings, ML, big data, monitoring, robotics.",
+      "courses": [
+        {
+          "ref": "C01",
+          "course_id": "! Nr. 15_J.SIpkovs_WP3_MS8",
+          "title": "IoT integrated sensors, actuators, measurement devices for smart housing",
+          "university_short": "RTU",
+          "summary": "IoT sensors, actuators, HVAC automation, and edge analytics for smart housing.",
+          "tags": [
+            "iot sensors",
+            "actuators",
+            "home automation"
+          ]
+        },
+        {
+          "ref": "C14",
+          "course_id": "MS10_N7- E-course N.Lepkova",
+          "title": "Green house by using IoT and cloud computing",
+          "university_short": "VilniusTech",
+          "summary": "Green buildings with IoT, cloud computing, BREEAM/LEED, and automation.",
+          "tags": [
+            "green buildings",
+            "cloud computing",
+            "breeam leed"
+          ]
+        },
+        {
+          "ref": "C18",
+          "course_id": "MS6_N1- E-course R.Korsakiene",
+          "title": "A human-centred cognitive buildings",
+          "university_short": "VilniusTech",
+          "summary": "Cognitive buildings: occupant wellness, adaptive AI, digital twins, cybersecurity.",
+          "tags": [
+            "cognitive buildings",
+            "occupant wellness",
+            "cybersecurity"
+          ]
+        },
+        {
+          "ref": "C19",
+          "course_id": "MS6_N6- E-course Naimaviciene",
+          "title": "Smart cities, Society 5.0 and Construction 5.0",
+          "university_short": "VilniusTech",
+          "summary": "Smart cities, Society 5.0, Construction 5.0, urban smart systems.",
+          "tags": [
+            "smart cities",
+            "society 5.0",
+            "construction 5.0"
+          ]
+        },
+        {
+          "ref": "C20",
+          "course_id": "MS6_N8- E-course N_Banaitiene",
+          "title": "Big data analytics predicting sustainable and healthy housing",
+          "university_short": "VilniusTech",
+          "summary": "Big data analytics and predictive modeling for healthy, sustainable housing.",
+          "tags": [
+            "big data",
+            "predictive modeling",
+            "housing analytics"
+          ]
+        },
+        {
+          "ref": "C22",
+          "course_id": "MS8_N4- E-course S. Raslanas (1)",
+          "title": "Digital twins and affective computing in built environments: an investigation of the characteristics, applications, and challenges",
+          "university_short": "VilniusTech",
+          "summary": "Digital twins and affective computing with emotional AI for responsive spaces.",
+          "tags": [
+            "digital twins",
+            "affective computing",
+            "emotional ai"
+          ]
+        },
+        {
+          "ref": "C23",
+          "course_id": "MS9_N16- E-course D.Bačinskas",
+          "title": "Smart systems for real-time monitoring of existing structures",
+          "university_short": "VilniusTech",
+          "summary": "Real-time structural health monitoring (SHM), sensors, AI anomaly detection.",
+          "tags": [
+            "structural monitoring",
+            "shm",
+            "predictive maintenance"
+          ]
+        },
+        {
+          "ref": "C24",
+          "course_id": "MS9_N3-E-course D.Kalibatas",
+          "title": "Green house by using IoT and cloud computing",
+          "university_short": "VilniusTech",
+          "summary": "Construction robotics, drones, aerial surveying, and site inspection automation.",
+          "tags": [
+            "construction robotics",
+            "drones",
+            "site automation"
+          ]
+        },
+        {
+          "ref": "C48",
+          "course_id": "Nr. 9_MS6-_ML_EPJB",
+          "title": "Practical Machine Learning for Building Applications",
+          "university_short": "TalTech",
+          "summary": "Practical machine learning, regression, classification, time series, and building energy control.",
+          "tags": [
+            "machine learning",
+            "time series",
+            "neural networks"
+          ]
+        }
+      ]
+    },
+    {
+      "branch_id": "circular_lca_decarbonisation",
+      "name": "Circular Economy, LCA, Carbon Footprint & Climate Adaptation",
+      "description": "Carbon footprint, LCA, circular construction, zero waste, climate adaptation.",
+      "courses": [
+        {
+          "ref": "C08",
+          "course_id": "MS10_N11- E-course J.Malaiškienė-R.Boris",
+          "title": "Green and friendly house building materials based on waste",
+          "university_short": "VilniusTech",
+          "summary": "Waste-based green materials, eco-concrete, geopolymers, insulation, CO2 reduction.",
+          "tags": [
+            "waste materials",
+            "geopolymers",
+            "eco-concrete"
+          ]
+        },
+        {
+          "ref": "C10",
+          "course_id": "MS10_N13- E-course D.Bačinskas",
+          "title": "Zero Waste: Designing structures that are easily reused and recycled",
+          "university_short": "VilniusTech",
+          "summary": "Zero-waste structural design, modularity, cradle-to-cradle reuse, disassembly.",
+          "tags": [
+            "zero waste",
+            "design for disassembly",
+            "material reuse"
+          ]
+        },
+        {
+          "ref": "C15",
+          "course_id": "MS16_N15-E-course J.Valivonis-J.Šlaitas",
+          "title": "Application of circular economy principles in structural design",
+          "university_short": "VilniusTech",
+          "summary": "Circular economy in structural design: LCA, reuse, strengthening recycled structures.",
+          "tags": [
+            "circular economy",
+            "structural design",
+            "recycled structures"
+          ]
+        },
+        {
+          "ref": "C16",
+          "course_id": "MS16_N5- E-course L. Tupenaite",
+          "title": "Adaptable and affordable housing for climate change adaptation",
+          "university_short": "VilniusTech",
+          "summary": "Climate-resilient affordable housing: natural materials, renewables, rainwater harvesting.",
+          "tags": [
+            "climate adaptation",
+            "affordable housing",
+            "rainwater harvesting"
+          ]
+        },
+        {
+          "ref": "C32",
+          "course_id": "Nr. 14_MS13- K-AKertsmik-1",
+          "title": "Building carbon footprint - theory",
+          "university_short": "TalTech",
+          "summary": "Building carbon footprint theory, lifecycle emissions, regulations, EPDs, and renovation.",
+          "tags": [
+            "carbon footprint",
+            "lifecycle emissions",
+            "epd"
+          ]
+        },
+        {
+          "ref": "C33",
+          "course_id": "Nr. 15_MS13- KAKertsmik-2",
+          "title": "Building carbon footprint - reporting",
+          "university_short": "TalTech",
+          "summary": "Building carbon footprint calculation workflows, software tools, and structured reporting.",
+          "tags": [
+            "carbon reporting",
+            "carbon calculation",
+            "building lifecycle"
+          ]
+        },
+        {
+          "ref": "C34",
+          "course_id": "Nr. 16_MS13-LCA_V.Voronova",
+          "title": "Product environmental life cycle assessment",
+          "university_short": "TalTech",
+          "summary": "Product environmental life cycle assessment (LCA), ISO 14040/14044, and OpenLCA modeling.",
+          "tags": [
+            "lca",
+            "iso 14040",
+            "openlca"
+          ]
+        },
+        {
+          "ref": "C41",
+          "course_id": "Nr. 4_MS6-Advanced DIgital Technology in PDR for circularity Alok Rawat",
+          "title": "Advanced digital technologies in post-disaster/conflict housing reconstruction for circularity",
+          "university_short": "TalTech",
+          "summary": "Post-disaster circular housing reconstruction using BIM, digital twins, GIS, AI, IoT, blockchain.",
+          "tags": [
+            "post-disaster",
+            "circular reconstruction",
+            "gis"
+          ]
+        }
+      ]
+    },
+    {
+      "branch_id": "sustainable_structural_materials",
+      "name": "Low-Carbon Concrete, Composites, Waste Materials & Testing",
+      "description": "Low-carbon concrete, composites, waste materials, timber, NDT, geotechnical.",
+      "courses": [
+        {
+          "ref": "C07",
+          "course_id": "MS10_N10-E-course A.RimkusV.Gribniak",
+          "title": "Composite materials for structural use",
+          "university_short": "VilniusTech",
+          "summary": "Fiber-reinforced, polymeric, recycled composites, testing, and additive manufacturing.",
+          "tags": [
+            "composite materials",
+            "fiber-reinforced",
+            "additive manufacturing"
+          ]
+        },
+        {
+          "ref": "C08",
+          "course_id": "MS10_N11- E-course J.Malaiškienė-R.Boris",
+          "title": "Green and friendly house building materials based on waste",
+          "university_short": "VilniusTech",
+          "summary": "Waste-based green materials, eco-concrete, geopolymers, insulation, CO2 reduction.",
+          "tags": [
+            "waste materials",
+            "geopolymers",
+            "eco-concrete"
+          ]
+        },
+        {
+          "ref": "C09",
+          "course_id": "MS10_N12-E-course G.Kaklauskas",
+          "title": "Nonlinear mechanics of low-carbon concrete structures",
+          "university_short": "VilniusTech",
+          "summary": "Nonlinear deformation, cracking, creep, shrinkage, and FEA of low-carbon concrete.",
+          "tags": [
+            "low-carbon concrete",
+            "nonlinear mechanics",
+            "finite element"
+          ]
+        },
+        {
+          "ref": "C11",
+          "course_id": "MS10_N14- E-course A.Šneideris",
+          "title": "Material choice in designing low-carbon concrete structures",
+          "university_short": "VilniusTech",
+          "summary": "Low-carbon concrete materials: geopolymers, alkali-activated binders, carbon capture.",
+          "tags": [
+            "low-carbon concrete",
+            "alkali-activated",
+            "geopolymer concrete"
+          ]
+        },
+        {
+          "ref": "C12",
+          "course_id": "MS10_N17- E-course J.Valivonis, A.Jokūbaitis",
+          "title": "Design of Composite Structures",
+          "university_short": "VilniusTech",
+          "summary": "Composite structure calculations, rigid/flexible layer connections, low-CO2 design.",
+          "tags": [
+            "composite structures",
+            "layer connections",
+            "steel-concrete"
+          ]
+        },
+        {
+          "ref": "C13",
+          "course_id": "MS10_N18-E-course A.Daniunas A.Mudrov",
+          "title": "Modern sustainable buildings and their structures of steel, wood and composites",
+          "university_short": "VilniusTech",
+          "summary": "Sustainable timber, steel, concrete, and composites via LCA and circularity.",
+          "tags": [
+            "timber structures",
+            "steel and wood",
+            "lca"
+          ]
+        },
+        {
+          "ref": "C15",
+          "course_id": "MS16_N15-E-course J.Valivonis-J.Šlaitas",
+          "title": "Application of circular economy principles in structural design",
+          "university_short": "VilniusTech",
+          "summary": "Circular economy in structural design: LCA, reuse, strengthening recycled structures.",
+          "tags": [
+            "circular economy",
+            "structural design",
+            "recycled structures"
+          ]
+        },
+        {
+          "ref": "C17",
+          "course_id": "MS16_N9_E-course S.Skuodis N. Dirgeliene",
+          "title": "Geotechnical laboratory testing of soil",
+          "university_short": "VilniusTech",
+          "summary": "Geotechnical soil lab testing: shear strength, compressibility, bearing capacity.",
+          "tags": [
+            "geotechnical",
+            "soil testing",
+            "foundations"
+          ]
+        },
+        {
+          "ref": "C27",
+          "course_id": "Nr. 11_MS10-",
+          "title": "Development of properties of building materials and computational applications",
+          "university_short": "TalTech",
+          "summary": "Developing, producing, and lab-testing recycled building materials with computational tools.",
+          "tags": [
+            "building materials",
+            "recycled materials",
+            "material testing"
+          ]
+        },
+        {
+          "ref": "C30",
+          "course_id": "Nr. 13_MS12_Ratassepp",
+          "title": "Ultrasonic testing of building materials",
+          "university_short": "TalTech",
+          "summary": "Ultrasonic non-destructive testing (UT) of building materials, defects, and ETICS.",
+          "tags": [
+            "ultrasonic testing",
+            "ndt",
+            "defect detection"
+          ]
+        }
+      ]
+    },
+    {
+      "branch_id": "envelope_renovation_iaq",
+      "name": "Building Envelopes, Renovation, Thermal Comfort & IAQ",
+      "description": "Envelopes, insulation, renovation, thermal comfort, indoor air quality.",
+      "courses": [
+        {
+          "ref": "C04",
+          "course_id": "! Nr. 4_A.Borodinecs_WP4_MS13",
+          "title": "Thermal performance of well insulated building envelopes",
+          "university_short": "RTU",
+          "summary": "Heat-moisture transfer, thermal bridges, hygrothermal analysis in insulated envelopes.",
+          "tags": [
+            "building envelope",
+            "thermal bridges",
+            "hygrothermal"
+          ]
+        },
+        {
+          "ref": "C06",
+          "course_id": "!Nr.13_A.Borodinecs_WP5_MS16",
+          "title": "Renovation of a typical residential building",
+          "university_short": "RTU",
+          "summary": "Residential renovation: thermal analysis, insulation, HVAC, renewables, BIM.",
+          "tags": [
+            "building renovation",
+            "multi-apartment",
+            "hvac retrofit"
+          ]
+        },
+        {
+          "ref": "C28",
+          "course_id": "Nr. 12_L.Vitola&R.Janeliukstis_WP5_MS16",
+          "title": "Determination of the technical condition of a typical residential building and forecast of the period of use. Digital 3D assessment of constructions geometrical, mechanical and physical properties, sensors, laboratory research",
+          "university_short": "RTU",
+          "summary": "Residential condition assessment, lifespan forecasting, NDT, 3D scanning, BIM, and sensors.",
+          "tags": [
+            "condition assessment",
+            "3d scanning",
+            "photogrammetry"
+          ]
+        },
+        {
+          "ref": "C38",
+          "course_id": "Nr. 3_A.Prozuments_WP4_MS10",
+          "title": "Indoor Air Quality and Thermal Comfort – Requirements and Assessment",
+          "university_short": "RTU",
+          "summary": "Indoor air quality (IAQ) and thermal comfort metrics, standards, and simulation.",
+          "tags": [
+            "indoor air quality",
+            "thermal comfort",
+            "iaq monitoring"
+          ]
+        },
+        {
+          "ref": "C40",
+          "course_id": "Nr. 4_A.Prozuments_WP4_MS13",
+          "title": "Housing: Thermal performance of well-insulated building envelopes",
+          "university_short": "RTU",
+          "summary": "Thermal performance, heat transfer, insulation materials, and hygrothermal envelope design.",
+          "tags": [
+            "building insulation",
+            "building envelope",
+            "delphin"
+          ]
+        }
+      ]
+    },
+    {
+      "branch_id": "economics_policy_management",
+      "name": "Construction Economics, Project Management, Policy & Finance",
+      "description": "AEC economics, cost planning, project management, policy, finance.",
+      "courses": [
+        {
+          "ref": "C26",
+          "course_id": "Nr. 11_Jesinska&Dzelzitis_WP5_MS14",
+          "title": "Energy citizenship, inequalities and socio technical transitions",
+          "university_short": "RTU",
+          "summary": "Energy citizenship, socio-technical transitions, energy poverty, justice, and energy communities.",
+          "tags": [
+            "energy citizenship",
+            "energy poverty",
+            "energy communities"
+          ]
+        },
+        {
+          "ref": "C31",
+          "course_id": "Nr. 14_A.Kundzina_WP5_MS15",
+          "title": "INVESTMENT FOR HOUSING DECARBONISATION AND ENERGY MANAGEMENT. FINANCIAL DIGITAL TOOLS FOR ANALYSIS AND DECISION MAKING ON AFFORDABLE HOUSING",
+          "university_short": "RTU",
+          "summary": "EU Green Deal financing, investment tools, and decision-making for housing decarbonisation.",
+          "tags": [
+            "decarbonisation finance",
+            "eu green deal",
+            "housing investment"
+          ]
+        },
+        {
+          "ref": "C39",
+          "course_id": "Nr. 3_MS15- Virgo Sulakatko (17.10.25)",
+          "title": "Construction economics for decarbonisation and circular economy",
+          "university_short": "TalTech",
+          "summary": "AEC construction economics, macroeconomics, supply-demand, decarbonisation, and circularity.",
+          "tags": [
+            "construction economics",
+            "macroeconomics",
+            "circular economy"
+          ]
+        },
+        {
+          "ref": "C43",
+          "course_id": "Nr. 5_MS15-IL-ES",
+          "title": "Sustainable and Environmental Approaches to Modern Construction and Cost Planning",
+          "university_short": "TalTech",
+          "summary": "Sustainable construction technology, cost planning, scheduling, modular methods, waste reduction.",
+          "tags": [
+            "cost planning",
+            "sustainable construction",
+            "waste reduction"
+          ]
+        },
+        {
+          "ref": "C46",
+          "course_id": "Nr. 8_IA_JZ_LJ_WP5_MS15",
+          "title": "ECONOMICS AND HOUSING POLICIES FOR DECARBONISATION AND ENERGY MANAGEMENT",
+          "university_short": "RTU",
+          "summary": "Economics, housing policies, incentives, energy communities, renewables, and circularity.",
+          "tags": [
+            "housing policy",
+            "decarbonisation economics",
+            "energy communities"
+          ]
+        },
+        {
+          "ref": "C49",
+          "course_id": "Nr. 9_P.Anderberg_WP5_MS14",
+          "title": "Sustainable urban transformation and climate change. Decarbonisation and well-being. Key trends of Green Deal. EK Directives, regulations and standardisation related to building decarbonisation. (Nr. 9, WP 5, MS 16)",
+          "university_short": "RTU",
+          "summary": "Sustainable urban transformation, EU Green Deal directives, standards, and climate resilience.",
+          "tags": [
+            "urban transformation",
+            "eu green deal",
+            "climate resilience"
+          ]
+        }
+      ]
+    }
+  ]
+}

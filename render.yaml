@@ -8,18 +8,20 @@ services:
       pip install -r requirements-production.txt
       pip install gunicorn
       cd react-frontend && npm install && npm run build && cd ..
+      rm -rf static
       cp -r react-frontend/dist static
       echo "Frontend build complete. Files in static:"
       ls -la static/
-      echo "Checking visualization dataset..."
+      echo "Checking precomputed assets..."
       ls -lh visualization_data_precomputed.json 2>&1 || echo "Visualization dataset missing"
+      ls -lh course_tree.json 2>&1 || python scripts/build_course_tree.py
       echo "Precomputed assets check finished"
     startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 180 --max-requests 1000 --max-requests-jitter 50 --preload app:app
     plan: free
     envVars:
-      - key: DEEPINFRA_API_KEY
+      - key: DEEPSEEK_API_KEY
         sync: false
-      - key: FIREWORKS_API_KEY
-        sync: false
+      - key: PIPELINE_MODE
+        value: cached_context
     healthCheckPath: /api/health
     autoDeploy: false

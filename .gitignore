@@ -20,6 +20,7 @@ react-frontend/node_modules/
 venv/
 *.pyc
 __pycache__/
+.pytest_cache/
 
 # OS generated files
 .DS_Store
@@ -29,3 +30,6 @@ Thumbs.db
 .env*
 !.env.example
 .env
+
+# Benchmark artifacts
+benchmark_results.json
