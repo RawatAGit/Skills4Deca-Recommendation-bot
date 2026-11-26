@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Live DeepSeek A/B benchmark: ``cached_context`` vs ``agentic_tree``.
+"""Live DeepSeek benchmark for the cached-context advisor.
 
-Runs a 12-query golden set (10 in-domain, 2 out-of-scope) against the live
-DeepSeek API, records cold/warm latency, cache hit rate, token usage, golden
-recall, out-of-scope false positives, short-circuit rate, and cross-option
-agreement.  Writes ``benchmark_results.json`` (gitignored) and prints a
-Markdown comparison table.
+Runs a 12-query golden set (10 in-domain, 2 out-of-scope) plus a follow-up
+chat probe against the live DeepSeek API, and records cold/warm latency, cache
+hit rate, token usage, golden recall, out-of-scope false positives, related
+suggestions, and estimated cost.  The in-process response cache is bypassed
+so every query really hits the model.  Writes ``benchmark_results.json``
+(gitignored) and prints a Markdown table.
 
 Usage:
     set DEEPSEEK_API_KEY in .env, then:
-    python scripts/benchmark_pipelines.py
+    python scripts/benchmark.py
 """
 
 from __future__ import annotations
@@ -19,19 +20,19 @@ import os
 import statistics
 import sys
 import time
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Sequence
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from backend.catalog import Catalog, load_course_tree  # noqa: E402
-from backend.config import COURSES_PATH, TREE_PATH, get_settings  # noqa: E402
-from backend.pipelines import run_pipeline  # noqa: E402
+from backend.advisor import chat, recommend  # noqa: E402
+from backend.catalog import Catalog  # noqa: E402
+from backend.config import COURSES_PATH, get_settings  # noqa: E402
 
 RESULTS_PATH = os.path.join(PROJECT_ROOT, "benchmark_results.json")
-MODES = ("cached_context", "agentic_tree")
 TOP_K = 5
+CHAT_PROBE = "Which of these should I take first, and why?"
 
 # DeepSeek V3.x (deepseek-chat) list pricing in USD per 1M tokens (override via env).
 PRICE_CACHE_HIT_PER_1M = float(os.getenv("DEEPSEEK_PRICE_CACHE_HIT_PER_1M", "0.028"))
@@ -163,18 +164,7 @@ def cache_ratio(usage: Dict[str, int]) -> float:
     return usage.get("prompt_cache_hit_tokens", 0) / prompt
 
 
-def jaccard(left: Sequence[str], right: Sequence[str]) -> float:
-    left_set, right_set = set(left), set(right)
-    if not left_set and not right_set:
-        return 1.0
-    return len(left_set & right_set) / max(1, len(left_set | right_set))
-
-
-def run_mode(
-    mode: str,
-    catalog: Catalog,
-    course_tree: Optional[Dict[str, Any]],
-) -> Dict[str, Any]:
+def run_benchmark(catalog: Catalog) -> List[Dict[str, Any]]:
     runs: List[Dict[str, Any]] = []
 
     for index, item in enumerate(GOLDEN_QUERIES):
@@ -182,13 +172,8 @@ def run_mode(
         for repetition in range(repetitions):
             warm = not (index == 0 and repetition == 0)
             started = time.perf_counter()
-            result = run_pipeline(
-                mode=mode,
-                query=item["query"],
-                catalog=catalog,
-                course_tree=course_tree,
-                top_k=TOP_K,
-                use_explanation=True,
+            result = recommend(
+                catalog, item["query"], top_k=TOP_K, use_cache=False
             )
             elapsed = time.perf_counter() - started
             runs.append(
@@ -201,21 +186,45 @@ def run_mode(
                     "recommended_ids": [
                         rec["course_id"] for rec in result["recommendations"]
                     ],
+                    "related_ids": [
+                        rec["course_id"] for rec in result["related_courses"]
+                    ],
                     "recommendations": result["recommendations"],
+                    "related_courses": result["related_courses"],
                     "usage": result["usage"],
-                    "agent_trace": result.get("agent_trace"),
                 }
             )
             print(
-                f"[{mode}] Q{index + 1:02d} "
-                f"{'warm' if warm else 'cold'} {elapsed:.2f}s "
-                f"-> {len(result['recommendations'])} result(s)"
+                f"Q{index + 1:02d} {'warm' if warm else 'cold'} {elapsed:.2f}s "
+                f"-> {len(result['recommendations'])} recommended, "
+                f"{len(result['related_courses'])} related"
             )
 
-    return {"mode": mode, "runs": runs, "summary": summarize(mode, runs, catalog)}
+    return runs
 
 
-def summarize(mode: str, runs: List[Dict[str, Any]], catalog: Catalog) -> Dict[str, Any]:
+def run_chat_probe(catalog: Catalog, run: Dict[str, Any]) -> Dict[str, Any]:
+    started = time.perf_counter()
+    result = chat(
+        catalog,
+        [{"role": "user", "content": CHAT_PROBE}],
+        query=run["query"],
+        recommended_ids=run["recommended_ids"],
+        related_ids=run["related_ids"],
+    )
+    elapsed = time.perf_counter() - started
+    print(f"\nChat probe ({elapsed:.2f}s): {CHAT_PROBE}\n{result['reply']}")
+    return {
+        "question": CHAT_PROBE,
+        "context_query": run["query"],
+        "latency_s": round(elapsed, 4),
+        "reply": result["reply"],
+        "usage": result["usage"],
+        "cache_hit_ratio": round(cache_ratio(result["usage"]), 4),
+    }
+
+
+def summarize(runs: List[Dict[str, Any]], catalog: Catalog) -> Dict[str, Any]:
     cold = [run for run in runs if not run["warm"]]
     warm = [run for run in runs if run["warm"]]
     warm_latencies = [run["latency_s"] for run in warm]
@@ -256,11 +265,7 @@ def summarize(mode: str, runs: List[Dict[str, Any]], catalog: Catalog) -> Dict[s
             golden_hits += 1
 
     false_positives = sum(1 for run in out_of_scope_latest if run["recommended_ids"])
-    short_circuits = sum(
-        1
-        for run in out_of_scope_latest
-        if (run.get("agent_trace") or {}).get("short_circuited")
-    )
+    related_counts = [len(run["related_ids"]) for run in in_domain_latest]
 
     warm_count = max(1, len(warm))
     est_cost_1k = (
@@ -291,8 +296,9 @@ def summarize(mode: str, runs: List[Dict[str, Any]], catalog: Catalog) -> Dict[s
         "golden_recall_ratio": round(golden_hits / 10, 4),
         "out_of_scope_false_positives": f"{false_positives}/2",
         "out_of_scope_false_positive_ratio": round(false_positives / 2, 4),
-        "short_circuit_rate": f"{short_circuits}/2",
-        "short_circuit_ratio": round(short_circuits / 2, 4),
+        "mean_related_per_query": round(statistics.mean(related_counts), 2)
+        if related_counts
+        else 0.0,
     }
 
 
@@ -306,43 +312,17 @@ def main() -> int:
         return 1
 
     catalog = Catalog.load(COURSES_PATH)
-    course_tree = load_course_tree(TREE_PATH)
-    if course_tree is None:
-        print(
-            "ERROR: course_tree.json is missing. "
-            "Run 'python scripts/build_course_tree.py' first.",
-            file=sys.stderr,
-        )
-        return 1
-
     print(f"Model: {settings.deepseek_model}")
     print(f"Catalog: {len(catalog.records)} courses")
-    print("Running 12-query benchmark (query #1 twice per mode for cold/warm)...\n")
+    print("Running 12-query benchmark (query #1 twice for cold/warm)...\n")
 
-    mode_results = {}
-    for mode in MODES:
-        mode_results[mode] = run_mode(mode, catalog, course_tree)
-        print()
+    runs = run_benchmark(catalog)
+    summary = summarize(runs, catalog)
+    probe_run = next(run for run in runs if run["query_index"] == 4 and run["warm"])
+    chat_probe = run_chat_probe(catalog, probe_run)
 
-    agreement_scores: List[float] = []
-    for query_index in range(1, 11):
-        left = next(
-            run
-            for run in mode_results["cached_context"]["runs"]
-            if run["query_index"] == query_index and run["warm"]
-        )
-        right = next(
-            run
-            for run in mode_results["agentic_tree"]["runs"]
-            if run["query_index"] == query_index and run["warm"]
-        )
-        agreement_scores.append(
-            jaccard(left["recommended_ids"], right["recommended_ids"])
-        )
-    mean_agreement = statistics.mean(agreement_scores) if agreement_scores else 0.0
-
-    print("| Metric | cached_context | agentic_tree |")
-    print("|---|---|---|")
+    print("\n| Metric | Value |")
+    print("|---|---|")
     metric_keys = [
         ("Cold latency (s)", "cold_latency_s"),
         ("Warm mean latency (s)", "warm_mean_latency_s"),
@@ -353,13 +333,12 @@ def main() -> int:
         ("Est. cost / 1k warm queries ($)", "est_cost_per_1k_warm_queries_usd"),
         ("Golden recall", "golden_recall"),
         ("Out-of-scope false positives", "out_of_scope_false_positives"),
-        ("Out-of-scope short-circuit rate", "short_circuit_rate"),
+        ("Mean related suggestions / query", "mean_related_per_query"),
     ]
     for label, key in metric_keys:
-        left = mode_results["cached_context"]["summary"][key]
-        right = mode_results["agentic_tree"]["summary"][key]
-        print(f"| {label} | {left} | {right} |")
-    print(f"| Cross-option agreement (Jaccard) | {mean_agreement:.3f} | |")
+        print(f"| {label} | {summary[key]} |")
+    print(f"| Chat follow-up latency (s) | {chat_probe['latency_s']} |")
+    print(f"| Chat cache hit ratio | {chat_probe['cache_hit_ratio']} |")
 
     output = {
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -367,8 +346,9 @@ def main() -> int:
         "catalog_size": len(catalog.records),
         "top_k": TOP_K,
         "queries": list(GOLDEN_QUERIES),
-        "modes": mode_results,
-        "cross_option_agreement": round(mean_agreement, 4),
+        "runs": runs,
+        "summary": summary,
+        "chat_probe": chat_probe,
     }
     with open(RESULTS_PATH, "w", encoding="utf-8") as handle:
         json.dump(output, handle, ensure_ascii=False, indent=2)

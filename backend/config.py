@@ -17,14 +17,10 @@ load_dotenv()
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-PIPELINE_MODES = ("cached_context", "agentic_tree")
-DEFAULT_PIPELINE_MODE = "cached_context"
-
 DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com"
 DEFAULT_DEEPSEEK_MODEL = "deepseek-chat"
 
 COURSES_PATH = os.path.join(PROJECT_ROOT, "course_metadata_cache.json")
-TREE_PATH = os.path.join(PROJECT_ROOT, "course_tree.json")
 VISUALIZATION_PATH = os.path.join(PROJECT_ROOT, "visualization_data_precomputed.json")
 LOG_DIR = os.path.join(PROJECT_ROOT, "logs")
 
@@ -32,9 +28,17 @@ DEFAULT_TOP_K = 5
 MIN_TOP_K = 1
 MAX_TOP_K = 20
 MIN_RELEVANCE_SCORE = 0.70
+MAX_RELATED_COURSES = 3
+
+MAX_QUERY_CHARS = 500
+MAX_CHAT_MESSAGES = 12  # most recent turns forwarded to the model
+MAX_CHAT_MESSAGE_CHARS = 2000
+
+RESPONSE_CACHE_SIZE = 256
 
 LLM_TIMEOUT_SECONDS = 45.0
 LLM_MAX_TOKENS = 1800
+CHAT_MAX_TOKENS = 700
 
 
 @dataclass(frozen=True)
@@ -44,9 +48,9 @@ class Settings:
     deepseek_api_key: Optional[str]
     deepseek_base_url: str
     deepseek_model: str
-    pipeline_mode: str
     port: int
     flask_env: str
+    rate_limit_per_minute: int = 20
     disable_thinking: bool = False
 
     @property
@@ -59,21 +63,17 @@ def _clean(value: Optional[str]) -> Optional[str]:
     return value or None
 
 
+def _int_env(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+
+
 def get_settings() -> Settings:
     """Read settings fresh from the current environment."""
 
-    mode = _clean(os.getenv("PIPELINE_MODE")) or DEFAULT_PIPELINE_MODE
-    try:
-        mode = validate_mode(mode)
-    except ValueError:
-        # Never crash at import because of a bad deployment env var; requests
-        # that explicitly pass an unknown mode are still rejected with 400.
-        mode = DEFAULT_PIPELINE_MODE
-
-    try:
-        port = int(os.getenv("PORT", "5000"))
-    except (TypeError, ValueError):
-        port = 5000
+    port = _int_env("PORT", 5000)
 
     base_url = _clean(os.getenv("DEEPSEEK_BASE_URL")) or DEFAULT_DEEPSEEK_BASE_URL
     raw_disable_thinking = _clean(os.getenv("LLM_DISABLE_THINKING"))
@@ -86,28 +86,11 @@ def get_settings() -> Settings:
         deepseek_api_key=_clean(os.getenv("DEEPSEEK_API_KEY")),
         deepseek_base_url=base_url,
         deepseek_model=_clean(os.getenv("DEEPSEEK_MODEL")) or DEFAULT_DEEPSEEK_MODEL,
-        pipeline_mode=mode,
         port=port,
         flask_env=_clean(os.getenv("FLASK_ENV")) or "production",
+        rate_limit_per_minute=max(0, _int_env("RATE_LIMIT_PER_MINUTE", 20)),
         disable_thinking=disable_thinking,
     )
-
-
-def validate_mode(mode: Any) -> str:
-    """Return a normalised pipeline mode or raise ``ValueError``."""
-
-    if mode is None:
-        return DEFAULT_PIPELINE_MODE
-
-    normalised = str(mode).strip().lower()
-    if not normalised:
-        return DEFAULT_PIPELINE_MODE
-    if normalised not in PIPELINE_MODES:
-        raise ValueError(
-            f"Unknown pipeline mode '{mode}'. "
-            f"Expected one of: {', '.join(PIPELINE_MODES)}."
-        )
-    return normalised
 
 
 def parse_bool(value: Any, default: bool = True) -> bool:

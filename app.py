@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""Skills4Deca recommendation backend (DeepSeek, two selectable pipelines).
+"""Skills4Deca recommendation backend (DeepSeek single-call cached context).
 
 Endpoints:
     GET  /api/health
-    POST /api/recommend  (legacy alias: /api/recommend_multi)
-    GET|POST /api/recommend_multi_stream  (SSE)
+    POST /api/recommend          {"query": str, "top_k"?: int}
+    POST /api/chat               {"messages": [...], "query"?: str,
+                                  "recommended_ids"?: [...], "related_ids"?: [...]}
     GET  /api/visualization_data
     GET  /  and  /<path:path>  (built React frontend)
-
-The React frontend is untouched; both pipelines emit the exact progress steps
-that ``SearchProgress.tsx`` expects (step ids 0, 1, 2, then ``complete``).
 """
 
 from __future__ import annotations
@@ -17,35 +15,24 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 import time
-from queue import Queue
-from threading import Thread
-from typing import Any, Dict, Optional
+from collections import defaultdict, deque
+from typing import Any, Deque, Dict, List, Optional
 
-from flask import (
-    Flask,
-    Response,
-    jsonify,
-    request,
-    send_from_directory,
-    stream_with_context,
-)
-from flask_cors import CORS
+from flask import Flask, Response, jsonify, request, send_from_directory
 
-from backend.catalog import Catalog, load_course_tree
+from backend.advisor import chat, normalise_chat_messages, recommend
+from backend.catalog import Catalog
 from backend.config import (
     COURSES_PATH,
     LOG_DIR,
-    PIPELINE_MODES,
-    TREE_PATH,
+    MAX_QUERY_CHARS,
     VISUALIZATION_PATH,
     clamp_top_k,
     get_settings,
-    parse_bool,
-    validate_mode,
 )
 from backend.llm_client import LLMConfigurationError, LLMInvocationError
-from backend.pipelines import run_pipeline
 
 # ============================================================================
 # Logging
@@ -64,7 +51,6 @@ logging.basicConfig(
 # ============================================================================
 
 CATALOG: Optional[Catalog] = None
-COURSE_TREE: Optional[Dict[str, Any]] = None
 VISUALIZATION_CACHE: Optional[Dict[str, Any]] = None
 
 
@@ -96,23 +82,15 @@ def load_visualization() -> Optional[Dict[str, Any]]:
 
 
 def initialize_app() -> None:
-    global CATALOG, COURSE_TREE, VISUALIZATION_CACHE
+    global CATALOG, VISUALIZATION_CACHE
     settings = get_settings()
     logging.info("=" * 72)
     logging.info("Skills4Deca Course Recommendation System - Starting Up")
     logging.info("=" * 72)
     CATALOG = load_catalog()
-    COURSE_TREE = load_course_tree(TREE_PATH)
-    if COURSE_TREE is None:
-        logging.warning(
-            "course_tree.json not found; agentic_tree mode is unavailable until "
-            "'python scripts/build_course_tree.py' is run."
-        )
     VISUALIZATION_CACHE = load_visualization()
-    logging.info("Pipeline mode: %s", settings.pipeline_mode)
     logging.info("DeepSeek configured: %s", settings.deepseek_configured)
     logging.info("Catalog loaded: %s", len(CATALOG.records) if CATALOG else 0)
-    logging.info("Tree loaded: %s", COURSE_TREE is not None)
     logging.info("Visualization cached: %s", VISUALIZATION_CACHE is not None)
     logging.info("=" * 72)
 
@@ -143,44 +121,76 @@ static_folder = next(
 # ``serve_frontend`` instead.
 app = Flask(__name__, static_folder=None)
 app.static_folder = static_folder
-CORS(app)
+# No CORS: the SPA is same-origin (Vite proxies /api in dev), so other sites
+# cannot spend the DeepSeek balance from a browser.
 
 # ============================================================================
 # Helpers
 # ============================================================================
 
 
-def sse_message(payload: Dict[str, Any]) -> str:
-    """Format a payload as an SSE data message with a millisecond timestamp."""
-
-    message = dict(payload)
-    message.setdefault("timestamp", int(time.time() * 1000))
-    return f"data: {json.dumps(message)}\n\n"
-
-
-def _request_mode(data: Dict[str, Any]) -> str:
-    raw = data.get("mode")
-    if isinstance(raw, str) and raw.strip():
-        return validate_mode(raw)
-    return validate_mode(get_settings().pipeline_mode)
-
-
 def _error_response(message: str, status: int) -> Response:
     return jsonify({"error": message}), status
 
 
-def _run(query: str, top_k: int, use_explanation: bool, mode: str, on_event=None):
+class _RateLimiter:
+    """In-memory sliding-window limit per client IP (single-process deploys)."""
+
+    def __init__(self) -> None:
+        self._hits: Dict[str, Deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, limit: int, window_s: float = 60.0) -> bool:
+        if limit <= 0:
+            return True
+        now = time.monotonic()
+        with self._lock:
+            hits = self._hits[key]
+            while hits and now - hits[0] > window_s:
+                hits.popleft()
+            if len(hits) >= limit:
+                return False
+            hits.append(now)
+            return True
+
+
+_rate_limiter = _RateLimiter()
+
+
+def _client_ip() -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    return forwarded.split(",")[0].strip() or request.remote_addr or "unknown"
+
+
+def _rate_limited() -> bool:
+    limit = get_settings().rate_limit_per_minute
+    return not _rate_limiter.allow(_client_ip(), limit)
+
+
+def _id_list(value: Any) -> List[str]:
+    if not isinstance(value, list):
+        return []
+    return [str(item) for item in value if isinstance(item, str)][:20]
+
+
+def _call_llm(action):
+    """Run an LLM-backed action and map failures to HTTP errors."""
+
     if CATALOG is None:
-        raise RuntimeError("Course catalog is not loaded.")
-    return run_pipeline(
-        mode=mode,
-        query=query,
-        catalog=CATALOG,
-        course_tree=COURSE_TREE,
-        top_k=top_k,
-        use_explanation=use_explanation,
-        on_event=on_event,
-    )
+        return _error_response("Course catalog is not loaded.", 503)
+    try:
+        return jsonify(action()), 200
+    except LLMConfigurationError as exc:
+        logging.error("DeepSeek is not configured: %s", exc)
+        return _error_response(str(exc), 503)
+    except LLMInvocationError as exc:
+        logging.error("LLM invocation failed: %s", exc)
+        return _error_response(
+            "The AI service is temporarily unavailable. Please try again.", 502
+        )
+    except Exception as exc:  # pragma: no cover - unexpected failure
+        logging.error("Request failed: %s", exc, exc_info=True)
+        return _error_response("Internal server error", 500)
 
 
 # ============================================================================
@@ -225,125 +235,54 @@ def health_check():
         {
             "status": "healthy",
             "provider": "deepseek",
-            "pipeline_mode": settings.pipeline_mode,
-            "available_modes": list(PIPELINE_MODES),
-            "api_keys_configured": {
-                "deepseek": settings.deepseek_configured,
-            },
-            "clients_initialized": {
-                "deepseek": settings.deepseek_configured,
-            },
+            "model": settings.deepseek_model,
+            "deepseek_configured": settings.deepseek_configured,
             "course_metadata_loaded": len(CATALOG.records) if CATALOG else 0,
-            "tree_loaded": COURSE_TREE is not None,
             "visualization_cached": VISUALIZATION_CACHE is not None,
-            "models": {
-                "llm": settings.deepseek_model,
-            },
         }
     )
 
 
 @app.route("/api/recommend", methods=["POST"])
-@app.route("/api/recommend_multi", methods=["POST"])  # legacy alias
 def recommend_courses():
-    """Synchronous recommendation endpoint."""
+    """Recommend courses plus related suggestions for a learning goal."""
 
-    data = request.get_json(force=True, silent=True) or {}
-    query = str(data.get("query") or data.get("prompt") or "").strip()
+    data = request.get_json(silent=True) or {}
+    query = str(data.get("query") or "").strip()
     if not query:
         return _error_response("Query parameter is required.", 400)
+    if len(query) > MAX_QUERY_CHARS:
+        return _error_response(
+            f"Query is too long (max {MAX_QUERY_CHARS} characters).", 400
+        )
+    if _rate_limited():
+        return _error_response("Too many requests. Please wait a minute.", 429)
 
     top_k = clamp_top_k(data.get("top_k"))
-    use_explanation = parse_bool(data.get("use_explanation"), default=True)
+    return _call_llm(lambda: recommend(CATALOG, query, top_k=top_k))
 
+
+@app.route("/api/chat", methods=["POST"])
+def chat_followup():
+    """Answer follow-up questions about the catalog and the last results."""
+
+    data = request.get_json(silent=True) or {}
     try:
-        mode = _request_mode(data)
+        messages = normalise_chat_messages(data.get("messages"))
     except ValueError as exc:
         return _error_response(str(exc), 400)
+    if _rate_limited():
+        return _error_response("Too many requests. Please wait a minute.", 429)
 
-    try:
-        result = _run(query, top_k, use_explanation, mode)
-        return jsonify(result), 200
-    except LLMConfigurationError as exc:
-        logging.error("DeepSeek is not configured: %s", exc)
-        return _error_response(str(exc), 503)
-    except LLMInvocationError as exc:
-        logging.error("LLM invocation failed: %s", exc)
-        return _error_response(str(exc), 502)
-    except ValueError as exc:
-        logging.error("Invalid recommendation request: %s", exc)
-        return _error_response(str(exc), 400)
-    except Exception as exc:  # pragma: no cover - unexpected failure
-        logging.error("Recommendation failed: %s", exc, exc_info=True)
-        return _error_response("Internal server error", 500)
-
-
-@app.route("/api/recommend_multi_stream", methods=["GET", "POST"])
-def recommend_courses_stream():
-    """SSE recommendation endpoint used by ``SearchProgress.tsx``."""
-
-    if request.method == "POST":
-        data = request.get_json(silent=True) or {}
-    else:
-        data = request.args.to_dict() if request.args else {}
-
-    query = str(data.get("query") or data.get("prompt") or "").strip()
-    if not query:
-        return _error_response("Query parameter is required.", 400)
-
-    top_k = clamp_top_k(data.get("top_k"))
-    use_explanation = parse_bool(data.get("use_explanation"), default=True)
-
-    try:
-        mode = _request_mode(data)
-    except ValueError as exc:
-        return _error_response(str(exc), 400)
-
-    def generate_progress():
-        events: "Queue[Optional[Dict[str, Any]]]" = Queue()
-        outcome: Dict[str, Any] = {}
-
-        def on_event(event: Dict[str, Any]) -> None:
-            events.put(event)
-
-        def worker() -> None:
-            try:
-                outcome["result"] = _run(
-                    query, top_k, use_explanation, mode, on_event=on_event
-                )
-            except Exception as exc:  # forwarded to the SSE stream
-                outcome["error"] = exc
-            finally:
-                events.put(None)
-
-        Thread(target=worker, daemon=True).start()
-
-        while True:
-            event = events.get()
-            if event is None:
-                break
-            yield sse_message(event)
-            if event.get("status") == "starting":
-                yield ": keep-alive\n\n"
-
-        if "error" in outcome:
-            error = outcome["error"]
-            logging.error("Streaming recommendation failed: %s", error)
-            yield sse_message({"type": "error", "error": str(error)})
-            return
-
-        result = outcome.get("result", {})
-        payload = {"type": "complete", "status": "success"}
-        payload.update(result)
-        yield sse_message(payload)
-
-    return Response(
-        stream_with_context(generate_progress()),
-        mimetype="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",
-        },
+    query = str(data.get("query") or "").strip()[:MAX_QUERY_CHARS]
+    return _call_llm(
+        lambda: chat(
+            CATALOG,
+            messages,
+            query=query,
+            recommended_ids=_id_list(data.get("recommended_ids")),
+            related_ids=_id_list(data.get("related_ids")),
+        )
     )
 
 
@@ -356,7 +295,7 @@ def get_visualization_data():
             jsonify(
                 {
                     "error": "Visualization data not available.",
-                    "message": "Run 'python generate_visualization_data.py' to create it.",
+                    "message": "visualization_data_precomputed.json is missing.",
                 }
             ),
             404,

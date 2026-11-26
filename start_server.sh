@@ -1,10 +1,10 @@
 #!/bin/bash
 
-# Skills4Deca v2.4 Server Startup Script
+# Skills4Deca Server Startup Script
 # This script ensures a clean start of the recommendation server
 
 echo "========================================"
-echo "Skills4Deca v2.4 Server Startup"
+echo "Skills4Deca Server Startup"
 echo "========================================"
 echo ""
 
@@ -15,7 +15,7 @@ cd "$SCRIPT_DIR"
 # Check if .env file exists
 if [ ! -f .env ]; then
     echo "❌ Error: .env file not found!"
-    echo "Please create a .env file with your DEEPINFRA_API_KEY"
+    echo "Copy .env.example to .env and set DEEPSEEK_API_KEY"
     exit 1
 fi
 
@@ -48,17 +48,13 @@ fi
 mkdir -p logs
 
 echo ""
-echo "🚀 Starting Skills4Deca v2.4 server..."
-echo "   - Multi-Query Analysis (rule-based)"
-echo "   - Hybrid Search (70% semantic + 30% keyword)"
-echo "   - Qwen3-Reranker-4B (cross-encoder)"
-echo "   - GLM-4.6 LLM (validation + explanations)"
+echo "🚀 Starting Skills4Deca server (DeepSeek, single-call cached context)..."
 echo ""
 echo "📡 Server will be available at:"
 echo "   - Local:   http://localhost:5000"
 echo "   - Network: http://$(hostname -I | awk '{print $1}'):5000"
 echo ""
-echo "📋 Logs will be written to: logs/hybrid_rag.log"
+echo "📋 Logs will be written to: logs/course_recommendation.log"
 echo ""
 echo "⚡ Press Ctrl+C to stop the server"
 echo ""

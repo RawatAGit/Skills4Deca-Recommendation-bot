@@ -1,37 +1,23 @@
-﻿"""Flask REST + SSE contract tests (mocked DeepSeek, no network)."""
+"""Flask REST contract tests (mocked DeepSeek, no network)."""
 
 from __future__ import annotations
-
-import json
 
 import pytest
 
 import app as app_module
-from backend import pipelines
-from conftest import FakeLLM, selection_response, scout_response
+from backend import advisor
+from conftest import FakeLLM, recommend_response
 
 REQUIRED_RECOMMENDATION_KEYS = {
     "course_id",
     "course_title",
     "university",
     "university_short",
-    "description",
     "course_summary",
-    "reranker_score",
-    "llm_relevance_score",
-    "llm_selection_reason",
-    "explanation",
-    "theme_match",
-    "subtopic_coverage",
-    "topics_covered",
+    "relevance_score",
+    "reason",
     "matched_concepts",
 }
-
-
-@pytest.fixture(autouse=True)
-def _reset_llm_override():
-    yield
-    pipelines.set_llm_override(None)
 
 
 @pytest.fixture()
@@ -40,33 +26,14 @@ def client():
     return app_module.app.test_client()
 
 
-def _events(response):
-    text = response.get_data(as_text=True)
-    events = []
-    for line in text.splitlines():
-        if line.startswith("data: "):
-            events.append(json.loads(line[len("data: "):]))
-    return events
-
-
 def test_health(client):
     response = client.get("/api/health")
     assert response.status_code == 200
     payload = response.get_json()
     assert payload["status"] == "healthy"
     assert payload["provider"] == "deepseek"
-    assert payload["pipeline_mode"] in {"cached_context", "agentic_tree"}
-    assert payload["available_modes"] == ["cached_context", "agentic_tree"]
     assert payload["course_metadata_loaded"] == 49
-    assert payload["tree_loaded"] is True
-    assert payload["models"]["llm"]
-
-
-def test_health_reflects_dynamic_pipeline_mode(client, monkeypatch):
-    monkeypatch.setenv("PIPELINE_MODE", "agentic_tree")
-    response = client.get("/api/health")
-    assert response.status_code == 200
-    assert response.get_json()["pipeline_mode"] == "agentic_tree"
+    assert payload["model"]
 
 
 def test_recommend_requires_query(client):
@@ -75,129 +42,75 @@ def test_recommend_requires_query(client):
     assert response.get_json()["error"] == "Query parameter is required."
 
 
-def test_recommend_cached_context(client):
-    pipelines.set_llm_override(FakeLLM([selection_response()]))
+def test_recommend_rejects_overlong_query(client):
+    response = client.post("/api/recommend", json={"query": "x" * 501})
+    assert response.status_code == 400
+
+
+def test_recommend_returns_recommendations_and_related(client):
+    advisor.set_llm_override(FakeLLM([recommend_response(related=["C02"])]))
 
     response = client.post(
-        "/api/recommend",
+        "/api/recommend", json={"query": "solar energy systems", "top_k": 5}
+    )
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["total_results"] == 1
+    assert payload["usage"]["total_llm_calls"] == 1
+    assert REQUIRED_RECOMMENDATION_KEYS.issubset(payload["recommendations"][0].keys())
+    assert len(payload["related_courses"]) == 1
+    assert {"course_id", "course_title", "reason"}.issubset(
+        payload["related_courses"][0].keys()
+    )
+
+
+def test_recommend_maps_llm_failure_to_502(client):
+    advisor.set_llm_override(FakeLLM(["not json", "still not json"]))
+
+    response = client.post("/api/recommend", json={"query": "BIM"})
+
+    assert response.status_code == 502
+    assert "temporarily unavailable" in response.get_json()["error"]
+
+
+def test_legacy_endpoints_are_gone(client):
+    assert client.post("/api/recommend_multi", json={"query": "BIM"}).status_code in (404, 405)
+    assert client.get("/api/recommend_multi_stream?query=BIM").status_code == 404
+
+
+def test_chat_returns_reply(client):
+    advisor.set_llm_override(FakeLLM(["Take the BIM course first."]))
+
+    response = client.post(
+        "/api/chat",
         json={
-            "query": "solar energy systems",
-            "top_k": 5,
-            "use_explanation": True,
-            "mode": "cached_context",
+            "messages": [{"role": "user", "content": "Which first?"}],
+            "query": "BIM",
+            "recommended_ids": ["Nr. 7_MS6-Pikas BIM"],
         },
     )
 
     assert response.status_code == 200
-    payload = response.get_json()
-    assert payload["pipeline_mode"] == "cached_context"
-    assert payload["search_method"] == "Single-Call Cached Long-Context (DeepSeek)"
-    assert payload["total_results"] == 1
-    assert payload["usage"]["total_llm_calls"] == 1
-    recommendation = payload["recommendations"][0]
-    assert REQUIRED_RECOMMENDATION_KEYS.issubset(recommendation.keys())
-    assert recommendation["reranker_score"] == recommendation["llm_relevance_score"]
-    assert recommendation["theme_match"] == recommendation["subtopic_coverage"]
+    assert response.get_json()["reply"] == "Take the BIM course first."
 
 
-def test_recommend_agentic_tree_legacy_alias(client):
-    pipelines.set_llm_override(FakeLLM([scout_response(in_domain=True, refs=["C01"]), selection_response()]))
-
-    response = client.post(
-        "/api/recommend_multi",
-        json={"query": "BIM for construction", "mode": "agentic_tree", "top_k": 3},
-    )
-
-    assert response.status_code == 200
-    payload = response.get_json()
-    assert payload["pipeline_mode"] == "agentic_tree"
-    assert payload["usage"]["total_llm_calls"] == 2
-    assert payload["agent_trace"]["short_circuited"] is False
-    assert REQUIRED_RECOMMENDATION_KEYS.issubset(
-        payload["recommendations"][0].keys()
-    )
-
-
-def test_recommend_rejects_unknown_mode(client):
-    response = client.post(
-        "/api/recommend", json={"query": "BIM", "mode": "not_a_mode"}
-    )
+def test_chat_requires_user_message(client):
+    response = client.post("/api/chat", json={"messages": []})
     assert response.status_code == 400
-    assert "Unknown pipeline mode" in response.get_json()["error"]
 
 
-def test_stream_get_emits_progress_and_complete(client):
-    pipelines.set_llm_override(FakeLLM([selection_response()]))
+def test_rate_limit_returns_429(client, monkeypatch):
+    monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "1")
+    monkeypatch.setattr(app_module, "_rate_limiter", app_module._RateLimiter())
+    advisor.set_llm_override(FakeLLM([recommend_response()]))
+    headers = {"X-Forwarded-For": "203.0.113.7"}
 
-    response = client.get(
-        "/api/recommend_multi_stream",
-        query_string={"query": "solar", "use_explanation": "true", "top_k": "5"},
-    )
+    first = client.post("/api/recommend", json={"query": "BIM"}, headers=headers)
+    second = client.post("/api/recommend", json={"query": "BIM"}, headers=headers)
 
-    assert response.status_code == 200
-    assert response.mimetype == "text/event-stream"
-    events = _events(response)
-
-    progress = [event for event in events if event.get("type") == "progress"]
-    for step_id in (0, 1, 2):
-        statuses = [
-            event["status"]
-            for event in progress
-            if event.get("step_id") == step_id
-        ]
-        assert statuses == ["starting", "completed"], (step_id, statuses)
-    assert all("timestamp" in event for event in events)
-
-    complete = [event for event in events if event.get("type") == "complete"]
-    assert len(complete) == 1
-    final = complete[0]
-    assert final["status"] == "success"
-    assert final["pipeline_mode"] == "cached_context"
-    assert final["total_results"] == 1
-    assert REQUIRED_RECOMMENDATION_KEYS.issubset(
-        final["recommendations"][0].keys()
-    )
-
-
-def test_stream_post_accepts_json_booleans(client):
-    pipelines.set_llm_override(FakeLLM([selection_response()]))
-
-    response = client.post(
-        "/api/recommend_multi_stream",
-        json={"query": "BIM", "use_explanation": True, "top_k": 3},
-    )
-
-    assert response.status_code == 200
-    events = _events(response)
-    assert any(event.get("type") == "complete" for event in events)
-    assert not any(event.get("type") == "error" for event in events)
-
-
-def test_stream_post_agentic_mode(client):
-    pipelines.set_llm_override(
-        FakeLLM(
-            [scout_response(in_domain=True, refs=["C01"]), selection_response()]
-        )
-    )
-
-    response = client.post(
-        "/api/recommend_multi_stream",
-        json={"query": "digital twins", "mode": "agentic_tree"},
-    )
-
-    assert response.status_code == 200
-    events = _events(response)
-    final = [event for event in events if event.get("type") == "complete"][0]
-    assert final["pipeline_mode"] == "agentic_tree"
-    assert final["agent_trace"]["short_circuited"] is False
-
-
-def test_stream_rejects_unknown_mode(client):
-    response = client.get(
-        "/api/recommend_multi_stream",
-        query_string={"query": "BIM", "mode": "nope"},
-    )
-    assert response.status_code == 400
+    assert first.status_code == 200
+    assert second.status_code == 429
 
 
 def test_visualization_endpoint(client):

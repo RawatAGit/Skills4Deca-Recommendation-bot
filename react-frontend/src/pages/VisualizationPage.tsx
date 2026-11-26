@@ -447,7 +447,7 @@ function VisualizationPage() {
 
                 <footer className="visualization-footer">
                   <small>
-                    Powered by Qwen · UMAP dimensionality reduction · GLM 4.6-powered course discovery
+                    Course map from Qwen embeddings · UMAP dimensionality reduction
                   </small>
                 </footer>
               </>

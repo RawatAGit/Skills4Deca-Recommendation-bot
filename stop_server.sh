@@ -1,10 +1,10 @@
 #!/bin/bash
 
-# Skills4Deca v2.4 Server Stop Script
+# Skills4Deca Server Stop Script
 # This script cleanly stops all running server instances
 
 echo "========================================"
-echo "Skills4Deca v2.4 Server Shutdown"
+echo "Skills4Deca Server Shutdown"
 echo "========================================"
 echo ""
 

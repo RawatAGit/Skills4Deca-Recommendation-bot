@@ -14,14 +14,13 @@ services:
       ls -la static/
       echo "Checking precomputed assets..."
       ls -lh visualization_data_precomputed.json 2>&1 || echo "Visualization dataset missing"
-      ls -lh course_tree.json 2>&1 || python scripts/build_course_tree.py
       echo "Precomputed assets check finished"
     startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 180 --max-requests 1000 --max-requests-jitter 50 --preload app:app
     plan: free
     envVars:
       - key: DEEPSEEK_API_KEY
         sync: false
-      - key: PIPELINE_MODE
-        value: cached_context
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "20"
     healthCheckPath: /api/health
     autoDeploy: false

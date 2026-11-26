@@ -1,11 +1,11 @@
-"""Thin DeepSeek client wrapper: JSON mode, one retry, usage telemetry."""
+"""Thin DeepSeek client wrapper: JSON/text calls, one retry, usage telemetry."""
 
 from __future__ import annotations
 
 import json
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional, Type
+from typing import Any, Dict, List, Optional, Type
 
 from openai import OpenAI
 from pydantic import BaseModel, ValidationError
@@ -145,25 +145,23 @@ class DeepSeekLLM:
         )
         return self._client
 
-    def complete_json(
+    def complete(
         self,
-        system_prompt: str,
-        user_prompt: str,
+        messages: List[Dict[str, str]],
         temperature: float = 0.1,
         max_tokens: int = LLM_MAX_TOKENS,
+        json_mode: bool = True,
     ) -> LLMResult:
         client = self._ensure_client()
         request_kwargs: Dict[str, Any] = {
             "model": self.model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
+            "messages": messages,
             "temperature": temperature,
             "max_tokens": max_tokens,
-            "response_format": {"type": "json_object"},
             "timeout": LLM_TIMEOUT_SECONDS,
         }
+        if json_mode:
+            request_kwargs["response_format"] = {"type": "json_object"}
         if self.settings.disable_thinking:
             request_kwargs["extra_body"] = {
                 "chat_template_kwargs": {"thinking": False}
@@ -216,9 +214,11 @@ def call_structured(
     for attempt in range(2):
         try:
             calls_made += 1
-            result = llm.complete_json(
-                system_prompt=system_prompt,
-                user_prompt=user_prompt,
+            result = llm.complete(
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
                 temperature=temperature,
                 max_tokens=max_tokens,
             )
@@ -240,3 +240,40 @@ def call_structured(
     raise LLMInvocationError(
         f"DeepSeek did not return valid {schema.__name__} JSON: {last_error}"
     ) from last_error
+
+
+def call_text(
+    llm: Any,
+    messages: List[Dict[str, str]],
+    temperature: float = 0.3,
+    max_tokens: int = LLM_MAX_TOKENS,
+    sleep_fn=time.sleep,
+) -> tuple[str, UsageInfo]:
+    """Call the LLM for a free-text reply, retrying once on API failures."""
+
+    total_usage = UsageInfo()
+    last_error: Optional[Exception] = None
+
+    for attempt in range(2):
+        try:
+            result = llm.complete(
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                json_mode=False,
+            )
+            total_usage.add(result.usage)
+            content = (result.content or "").strip()
+            if content:
+                total_usage.calls = attempt + 1
+                return content, total_usage
+            last_error = ValueError("empty reply")
+        except LLMConfigurationError:
+            raise
+        except Exception as exc:  # transient API/timeouts/5xx
+            last_error = exc
+
+        if attempt == 0:
+            sleep_fn(0.5)
+
+    raise LLMInvocationError(f"DeepSeek did not return a reply: {last_error}") from last_error

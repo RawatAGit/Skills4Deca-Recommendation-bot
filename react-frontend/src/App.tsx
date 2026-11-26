@@ -1,135 +1,91 @@
-import { useState, useEffect, FormEvent } from "react";
+import { useEffect, useRef, useState, FormEvent } from "react";
 import { Link } from "react-router-dom";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "./App.css";
-import SearchProgress from "./components/SearchProgress";
+import { fetchRecommendations, RecommendResponse } from "./api";
+import FollowUpChat from "./components/FollowUpChat";
 
-// Define types for API responses
-interface Recommendation {
-  course_title: string;
-  course_summary?: string;
-  description?: string;
-  explanation?: string;
-  university?: string;
-  enhanced_reranker_score?: number;
-  llm_relevance_score?: number;
-  llm_selection_reason?: string;
-  reranker_score?: number;
-  // Legacy fields for backwards compatibility
-  theme_match?: number;
-  subtopic_coverage?: number;
-  matched_concepts?: string[];
-}
+const QUICK_QUERIES = [
+  "BIM for construction projects",
+  "Sustainable materials and energy efficiency",
+  "IoT and smart buildings",
+  "Construction project management",
+];
 
+// Helper function to determine badge color based on score
+const getBadgeColor = (score: number): string => {
+  if (score >= 80) return "success";
+  if (score >= 60) return "primary";
+  if (score >= 40) return "info";
+  if (score >= 20) return "warning";
+  return "secondary";
+};
 
 function App() {
   const [prompt, setPrompt] = useState<string>("");
-  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
+  const [result, setResult] = useState<RecommendResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [searchMethod, setSearchMethod] = useState<string>("");
-  const [searchCompleted, setSearchCompleted] = useState<boolean>(false);
-  const [hasSearched, setHasSearched] = useState<boolean>(false);
   const [isGuidanceOpen, setIsGuidanceOpen] = useState<boolean>(false);
-  const [isProgressExpanded, setIsProgressExpanded] = useState<boolean>(true);
+  const [searchCount, setSearchCount] = useState<number>(0);
+  const abortRef = useRef<AbortController | null>(null);
 
-  // Helper function to determine badge color based on score
-  const getBadgeColor = (score: number): string => {
-    if (score >= 80) return "success";
-    if (score >= 60) return "primary";
-    if (score >= 40) return "info";
-    if (score >= 20) return "warning";
-    return "secondary";
-  };
+  useEffect(() => () => abortRef.current?.abort(), []);
 
-  // Handle real-time progress updates
-  const handleProgressUpdate = (update: any) => {
-    console.log('Progress update:', update);
-  };
-
-  // Handle search completion from streaming
-  const handleSearchComplete = (results: any) => {
-    console.log('Search complete:', results);
-    setIsLoading(false);
-    setSearchCompleted(true);
-    if (!results.recommendations || results.recommendations.length === 0) {
-      const errorMessage =
-        results.message ||
-        "No courses found matching your query. Please try a different topic.";
-      setError(errorMessage);
-    } else {
-      setRecommendations(results.recommendations);
-      setSearchMethod(
-        results.search_method || "Multi-Query Analysis with LLM Validation",
-      );
-    }
-  };
-
-  // Handle search errors from streaming
-  const handleSearchError = (error: string) => {
-    console.error('Search error:', error);
-    setError(error || "Search failed. Please try again.");
-    setIsLoading(false);
-    setSearchCompleted(true);
-  };
-
-  // Handle form submission (now starts streaming search)
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault(); // Prevent default form submission
-    if (!prompt) {
+  const runSearch = async (query: string) => {
+    const trimmed = query.trim();
+    if (!trimmed) {
       setError("Please enter your learning interests.");
       return;
     }
 
-    setIsLoading(true);
-    setSearchCompleted(false);
-    setError(null);
-    setRecommendations([]); // Clear previous recommendations
-    setSearchMethod("");
-    setHasSearched(true);
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-    // The actual search will be triggered by SearchProgress component using SSE
-    // No need to make the API call here anymore
+    setIsLoading(true);
+    setError(null);
+    setResult(null);
+
+    try {
+      const response = await fetchRecommendations(trimmed, controller.signal);
+      setResult(response);
+      setSearchCount((count) => count + 1);
+      if (response.recommendations.length === 0) {
+        setError(
+          "No courses in the catalog match that topic. Try a construction, energy, or built-environment subject.",
+        );
+      }
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setError(err instanceof Error ? err.message : "Search failed. Please try again.");
+    } finally {
+      if (!controller.signal.aborted) setIsLoading(false);
+    }
   };
 
-  useEffect(() => {
-    if (isLoading) {
-      setIsProgressExpanded(true);
-      setHasSearched(true);
-      return;
-    }
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    runSearch(prompt);
+  };
 
-    if (searchCompleted && recommendations.length > 0) {
-      setIsProgressExpanded(false);
+  const handleQuickQuery = (query: string) => {
+    setPrompt(query);
+    runSearch(query);
+  };
 
-      const hideTimer = window.setTimeout(() => {
-        setHasSearched(false);
-      }, 700);
+  const recommendations = result?.recommendations ?? [];
+  const related = result?.related_courses ?? [];
 
-      return () => window.clearTimeout(hideTimer);
-    }
-  }, [isLoading, searchCompleted, recommendations.length]);
-
-  // --- JSX Structure ---
   return (
     <div className="app-shell">
       <header className="app-header">
         <div className="app-header__text">
           <h1>Skills4Deca Course Recommendations</h1>
           <p>
-            GLM 4.6-powered course discovery for construction professionals and students.
+            AI course advisor for construction professionals and students,
+            covering courses from TalTech, VilniusTech and RTU.
           </p>
-          <p className="app-header__meta">
-            Powered by GLM 4.6 · Enhanced with intelligent reranking
-            and validation
-          </p>
-          <div className="app-header__notice">
-            <i className="bi bi-info-circle"></i>
-            <span>
-              Due to external LLM providers, the chatbot may experience short-term downtime. 
-              If a search takes more than 40 seconds, please try again shortly.
-            </span>
-          </div>
         </div>
         <Link to="/visualization" className="header-link">
           View course visualizations
@@ -148,9 +104,13 @@ function App() {
                 id="interestPrompt"
                 className="panel-textarea"
                 rows={5}
+                maxLength={500}
                 placeholder="Example: I want to learn about BIM for construction projects, energy efficiency in buildings, or sustainable materials..."
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit(e);
+                }}
                 disabled={isLoading}
               />
 
@@ -168,16 +128,17 @@ function App() {
               <div className="quick-queries">
                 <p className="quick-queries__label">Quick guidance</p>
                 <div className="quick-queries__chips">
-                  <span className="query-chip">
-                    BIM for construction projects
-                  </span>
-                  <span className="query-chip">
-                    Sustainable materials and energy efficiency
-                  </span>
-                  <span className="query-chip">IoT and smart buildings</span>
-                  <span className="query-chip">
-                    Construction project management
-                  </span>
+                  {QUICK_QUERIES.map((query) => (
+                    <button
+                      key={query}
+                      type="button"
+                      className="query-chip"
+                      onClick={() => handleQuickQuery(query)}
+                      disabled={isLoading}
+                    >
+                      {query}
+                    </button>
+                  ))}
                 </div>
                 <button
                   type="button"
@@ -196,40 +157,17 @@ function App() {
             <div>
               <h2>Recommendations</h2>
               <p className="results-subtitle">
-                {searchCompleted || isLoading
-                  ? "Pipeline updates appear as your search runs."
+                {result && recommendations.length > 0
+                  ? `${recommendations.length} matching course${recommendations.length === 1 ? "" : "s"}`
                   : "Run a search to view recommended courses."}
               </p>
             </div>
           </div>
 
-          {hasSearched && (
-            <div className="progress-dropdown">
-              <button
-                type="button"
-                className="progress-toggle"
-                onClick={() => setIsProgressExpanded((prev) => !prev)}
-                aria-expanded={isProgressExpanded}
-                disabled={isLoading}
-              >
-                <span>Pipeline progress</span>
-                <span className="progress-toggle__state">
-                  {isProgressExpanded ? "Hide details" : "Show details"}
-                </span>
-              </button>
-
-              {isProgressExpanded && (
-                <div className="results-progress">
-                  <SearchProgress
-                    isActive={isLoading}
-                    isCompleted={searchCompleted && recommendations.length > 0}
-                    query={prompt}
-                    onProgressUpdate={handleProgressUpdate}
-                    onComplete={handleSearchComplete}
-                    onError={handleSearchError}
-                  />
-                </div>
-              )}
+          {isLoading && (
+            <div className="search-loading" role="status">
+              <div className="loading-spinner"></div>
+              <span>Matching your goal against the full course catalog...</span>
             </div>
           )}
 
@@ -242,32 +180,20 @@ function App() {
           {!isLoading && recommendations.length > 0 && (
             <div id="resultsContainer" className="results-container">
               <div id="recommendationsList">
-                {recommendations.map((rec, index) => (
-                  <div key={index} className="card recommendation-card">
+                {recommendations.map((rec) => (
+                  <div key={rec.course_id} className="card recommendation-card">
                     <div className="card-header">
                       <h5 className="course-title mb-0">{rec.course_title}</h5>
-                      {rec.university && (
-                        <p className="text-muted mb-2">
-                          <i className="bi bi-building"></i> {rec.university}
-                        </p>
-                      )}
+                      <p className="text-muted mb-2">
+                        <i className="bi bi-building"></i> {rec.university}
+                      </p>
                       <div className="course-metrics">
-                        {rec.llm_relevance_score !== undefined ? (
-                          <span
-                            className={`badge bg-${getBadgeColor(rec.llm_relevance_score * 100)}`}
-                            title="GLM 4.6-validated relevance to your query"
-                          >
-                            {Math.round(rec.llm_relevance_score * 100)}%
-                            Relevance
-                          </span>
-                        ) : rec.theme_match !== undefined ? (
-                          <span
-                            className={`badge bg-${getBadgeColor(rec.theme_match)}`}
-                            title="Theme Match Score"
-                          >
-                            {Math.round(rec.theme_match)}% Match
-                          </span>
-                        ) : null}
+                        <span
+                          className={`badge bg-${getBadgeColor(rec.relevance_score * 100)}`}
+                          title="How closely this course matches your goal"
+                        >
+                          {Math.round(rec.relevance_score * 100)}% Relevance
+                        </span>
                       </div>
                     </div>
                     <div className="card-body">
@@ -282,52 +208,54 @@ function App() {
                       <h6 className="card-subtitle mb-2 text-muted">
                         Why this course is relevant
                       </h6>
-                      <p className="course-explanation">
-                        {rec.llm_selection_reason ||
-                          rec.explanation ||
-                          "This course matches your learning interests."}
-                      </p>
-                      {rec.matched_concepts &&
-                        rec.matched_concepts.length > 0 && (
-                          <>
-                            <h6 className="card-subtitle mb-2 text-muted">
-                              Matched Topics
-                            </h6>
-                            <div className="d-flex flex-wrap gap-1">
-                              {rec.matched_concepts.map((concept, idx) => (
-                                <span
-                                  key={idx}
-                                  className="badge bg-light text-dark border"
-                                >
-                                  {concept}
-                                </span>
-                              ))}
-                            </div>
-                          </>
-                        )}
+                      <p className="course-explanation">{rec.reason}</p>
+                      {rec.matched_concepts.length > 0 && (
+                        <>
+                          <h6 className="card-subtitle mb-2 text-muted">
+                            Matched Topics
+                          </h6>
+                          <div className="d-flex flex-wrap gap-1">
+                            {rec.matched_concepts.map((concept) => (
+                              <span
+                                key={concept}
+                                className="badge bg-light text-dark border"
+                              >
+                                {concept}
+                              </span>
+                            ))}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
-          )}
 
-          {(searchMethod || recommendations.length > 0) && (
-            <div className="info-drawer">
-              {searchMethod && (
-                <div className="info-drawer__item">
-                  <span className="info-drawer__label">Search method</span>
-                  <span className="info-drawer__value">{searchMethod}</span>
-                </div>
+              {related.length > 0 && (
+                <section className="related-courses" aria-label="Related courses">
+                  <h3 className="section-heading">
+                    <i className="bi bi-compass"></i> Also worth a look
+                  </h3>
+                  <div className="related-grid">
+                    {related.map((course) => (
+                      <div key={course.course_id} className="related-card">
+                        <h6 className="related-card__title">{course.course_title}</h6>
+                        <p className="related-card__university">
+                          <i className="bi bi-building"></i> {course.university_short || course.university}
+                        </p>
+                        <p className="related-card__reason">{course.reason}</p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
               )}
-              {recommendations.length > 0 && (
-                <div className="info-drawer__item">
-                  <span className="info-drawer__label">Courses returned</span>
-                  <span className="info-drawer__value">
-                    {recommendations.length}
-                  </span>
-                </div>
-              )}
+
+              <FollowUpChat
+                key={searchCount}
+                query={result?.query ?? ""}
+                recommendedIds={recommendations.map((rec) => rec.course_id)}
+                relatedIds={related.map((course) => course.course_id)}
+              />
             </div>
           )}
         </main>
@@ -488,7 +416,7 @@ function App() {
                 </li>
                 <li>
                   <strong>Use industry terms:</strong> Professional terminology
-                  improves semantic matches.
+                  helps the advisor match courses.
                 </li>
                 <li>
                   <strong>Combine concepts:</strong> Mix related topics for more

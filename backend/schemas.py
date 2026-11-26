@@ -2,27 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from pydantic import BaseModel, Field, field_validator
 
 from backend.catalog import Catalog, CourseRecord
-from backend.config import MIN_RELEVANCE_SCORE
-
-DEFAULT_EXPLANATION = (
-    "This course matches your search criteria and may be relevant to your "
-    "professional development goals."
-)
+from backend.config import MAX_RELATED_COURSES, MIN_RELEVANCE_SCORE
 
 
-class CachedCourseSelection(BaseModel):
-    """One selected course returned by either advisor pipeline."""
+class RecommendedCourse(BaseModel):
+    """One directly matching course chosen by the advisor."""
 
     course_ref: str = Field(..., pattern=r"^C\d{2}$")
     relevance_score: float = Field(..., ge=0.0, le=1.0)
     matched_concepts: List[str] = Field(default_factory=list)
-    selection_reason: str = Field(..., min_length=1)
-    explanation: str = Field(default="")
+    reason: str = Field(..., min_length=1)
 
     @field_validator("course_ref", mode="before")
     @classmethod
@@ -33,115 +27,65 @@ class CachedCourseSelection(BaseModel):
     @classmethod
     def _cap_concepts(cls, value: List[str]) -> List[str]:
         cleaned = [str(item).strip() for item in value if str(item).strip()]
-        return cleaned[:6]
+        return cleaned[:5]
 
-    @field_validator("selection_reason", "explanation")
+    @field_validator("reason")
     @classmethod
-    def _strip_strings(cls, value: str) -> str:
+    def _strip_reason(cls, value: str) -> str:
         return (value or "").strip()
 
 
-class CourseSelectionLLMResponse(BaseModel):
-    """Structured JSON response shared by both advisor prompts."""
+class RelatedCourse(BaseModel):
+    """An adjacent course worth a look that is not a direct match."""
 
-    selected_courses: List[CachedCourseSelection] = Field(default_factory=list)
+    course_ref: str = Field(..., pattern=r"^C\d{2}$")
+    reason: str = Field(..., min_length=1)
 
-
-class ScoutDecision(BaseModel):
-    """Phase 1 tree-scout decision for the agentic pipeline."""
-
-    in_domain: bool
-    selected_branches: List[str] = Field(default_factory=list)
-    candidate_refs: List[str] = Field(default_factory=list)
-    scout_reasoning: str = Field(..., min_length=1)
-
-    @field_validator("selected_branches")
+    @field_validator("course_ref", mode="before")
     @classmethod
-    def _normalise_branches(cls, value: List[str]) -> List[str]:
-        seen = set()
-        cleaned: List[str] = []
-        for item in value:
-            branch = str(item or "").strip()
-            if branch and branch not in seen:
-                seen.add(branch)
-                cleaned.append(branch)
-        return cleaned[:4]
+    def _normalise_ref(cls, value: Any) -> str:
+        return str(value or "").strip().upper()
 
-    @field_validator("candidate_refs")
+    @field_validator("reason")
     @classmethod
-    def _normalise_candidate_refs(cls, value: List[str]) -> List[str]:
-        seen = set()
-        cleaned: List[str] = []
-        for item in value:
-            ref = str(item or "").strip().upper()
-            if ref and ref not in seen:
-                seen.add(ref)
-                cleaned.append(ref)
-        return cleaned[:12]
-
-    @field_validator("scout_reasoning")
-    @classmethod
-    def _strip_reasoning(cls, value: str) -> str:
+    def _strip_reason(cls, value: str) -> str:
         return (value or "").strip()
 
 
-def format_course_response(
-    record: CourseRecord,
-    relevance_score: float,
-    selection_reason: str,
-    explanation: str,
-    matched_concepts: Optional[List[str]] = None,
-    use_explanation: bool = True,
-) -> Dict[str, Any]:
-    """Build a response item containing every field the React UI consumes."""
+class RecommendationLLMResponse(BaseModel):
+    """Structured JSON response of the recommendation prompt."""
 
-    score = round(float(relevance_score), 4)
-    cleaned_explanation = ""
-    if use_explanation:
-        cleaned_explanation = (
-            (explanation or "").strip()
-            or (selection_reason or "").strip()
-            or DEFAULT_EXPLANATION
-        )
+    recommended: List[RecommendedCourse] = Field(default_factory=list)
+    related: List[RelatedCourse] = Field(default_factory=list)
 
-    concepts = [str(item).strip() for item in (matched_concepts or [])]
-    concepts = [item for item in concepts if item][:5]
 
+def _course_fields(record: CourseRecord) -> Dict[str, Any]:
     return {
         "course_id": record.course_id,
         "course_title": record.course_title,
         "university": record.university,
         "university_short": record.university_short,
-        "description": record.description,
         "course_summary": record.summary,
-        "reranker_score": score,
-        "llm_relevance_score": score,
-        "llm_selection_reason": (selection_reason or "").strip(),
-        "explanation": cleaned_explanation,
-        "theme_match": round(score * 100, 1),
-        "subtopic_coverage": round(score * 100, 1),
-        "topics_covered": list(record.topics_covered),
-        "matched_concepts": concepts,
     }
 
 
-def hydrate_selected_courses(
+def hydrate_recommendations(
     catalog: Catalog,
-    response: CourseSelectionLLMResponse,
+    response: RecommendationLLMResponse,
     top_k: int,
-    use_explanation: bool,
-) -> List[Dict[str, Any]]:
-    """Apply Python guardrails and hydrate the final recommendations.
+) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Apply Python guardrails and hydrate recommended + related courses.
 
     Guardrails (deterministic, independent of the LLM):
     * drop unknown ``course_ref`` values,
     * deduplicate by ref keeping the highest score,
     * enforce ``relevance_score >= 0.70``,
-    * sort descending and slice ``[:top_k]``.
+    * sort descending and slice ``[:top_k]``,
+    * related courses never repeat a recommendation and are capped.
     """
 
-    best_by_ref: Dict[str, CachedCourseSelection] = {}
-    for item in response.selected_courses:
+    best_by_ref: Dict[str, RecommendedCourse] = {}
+    for item in response.recommended:
         if item.course_ref not in catalog.ref_to_course:
             continue
         existing = best_by_ref.get(item.course_ref)
@@ -151,23 +95,34 @@ def hydrate_selected_courses(
     ranked = sorted(
         best_by_ref.values(), key=lambda item: item.relevance_score, reverse=True
     )
+    ranked = [item for item in ranked if item.relevance_score >= MIN_RELEVANCE_SCORE]
+    ranked = ranked[:top_k]
 
-    recommendations: List[Dict[str, Any]] = []
-    for item in ranked:
-        if item.relevance_score < MIN_RELEVANCE_SCORE:
-            continue
-        record = catalog.ref_to_course[item.course_ref]
-        recommendations.append(
-            format_course_response(
-                record=record,
-                relevance_score=item.relevance_score,
-                selection_reason=item.selection_reason,
-                explanation=item.explanation,
-                matched_concepts=item.matched_concepts,
-                use_explanation=use_explanation,
+    recommendations = [
+        {
+            **_course_fields(catalog.ref_to_course[item.course_ref]),
+            "relevance_score": round(item.relevance_score, 4),
+            "reason": item.reason,
+            "matched_concepts": item.matched_concepts,
+        }
+        for item in ranked
+    ]
+
+    # Related suggestions only make sense alongside real matches.
+    related: List[Dict[str, Any]] = []
+    if recommendations:
+        seen = {item.course_ref for item in ranked}
+        for item in response.related:
+            if item.course_ref in seen or item.course_ref not in catalog.ref_to_course:
+                continue
+            seen.add(item.course_ref)
+            related.append(
+                {
+                    **_course_fields(catalog.ref_to_course[item.course_ref]),
+                    "reason": item.reason,
+                }
             )
-        )
-        if len(recommendations) >= top_k:
-            break
+            if len(related) >= MAX_RELATED_COURSES:
+                break
 
-    return recommendations
+    return recommendations, related

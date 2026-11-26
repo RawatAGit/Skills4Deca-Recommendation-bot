@@ -1,4 +1,4 @@
-"""Catalog loading, deterministic references, and lexical safety net."""
+"""Catalog loading and deterministic references."""
 
 from __future__ import annotations
 
@@ -72,25 +72,6 @@ def test_canonical_catalog_text_is_deterministic(catalog: Catalog):
     assert catalog.canonical_catalog_text() == catalog.canonical_catalog_text()
     assert "C01" in catalog.canonical_catalog_text()
     assert "C49" in catalog.canonical_catalog_text()
-
-
-def test_lexical_search_finds_empty_topic_blockchain_course(catalog: Catalog):
-    hints = catalog.lexical_search("blockchain applications in construction", top_k=5)
-    assert hints
-    top_ids = [hint.course_id for hint in hints[:3]]
-    assert "MS7_N2- E-course A Banaitis" in top_ids
-
-
-def test_lexical_search_ranks_ultrasonic_first(catalog: Catalog):
-    hints = catalog.lexical_search("ultrasonic non-destructive testing", top_k=5)
-    assert hints
-    assert hints[0].course_id == "Nr. 13_MS12_Ratassepp"
-
-
-def test_lexical_search_handles_acronyms(catalog: Catalog):
-    hints = catalog.lexical_search("BIM digital twins", top_k=5)
-    assert hints
-    assert any("digital twin" in hint.course_title.lower() or "bim" in hint.course_title.lower() for hint in hints)
 
 
 def test_truncate_at_sentence_respects_boundary():
